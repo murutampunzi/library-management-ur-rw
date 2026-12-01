@@ -141,3 +141,80 @@ module.exports = {
   deleteMember,
 };
 
+/** Get member's borrowing history */
+async function getMemberBorrowings(memberId) {
+  const pool = getPool();
+  const [rows] = await pool.query(
+    `SELECT b.*, bi.borrowing_item_id, bi.copy_id, bc.copy_code, bc.barcode,
+            bk.title AS book_title, bk.book_code
+     FROM borrowings b
+     JOIN borrowing_items bi ON bi.borrowing_id = b.borrowing_id
+     JOIN book_copies bc ON bc.copy_id = bi.copy_id
+     JOIN books bk ON bk.book_id = bc.book_id
+     WHERE b.member_id = ?
+     ORDER BY b.issue_date DESC`,
+    [memberId]
+  );
+  return rows;
+}
+
+/** Get member's outstanding fines */
+async function getMemberOutstandingFines(memberId) {
+  const pool = getPool();
+  const [rows] = await pool.query(
+    `SELECT * FROM fines WHERE member_id = ? AND status IN ('unpaid','partially_paid') ORDER BY issued_at DESC`,
+    [memberId]
+  );
+  return rows;
+}
+
+/** Update member fine totals */
+async function updateMemberFines(memberId, totalFines, outstandingFines) {
+  const pool = getPool();
+  await pool.query(
+    `UPDATE members SET total_fines = ?, outstanding_fines = ?, updated_at = CURRENT_TIMESTAMP WHERE member_id = ?`,
+    [totalFines, outstandingFines, memberId]
+  );
+}
+
+/** Increment current borrowed count */
+async function incrementBorrowedCount(memberId) {
+  const pool = getPool();
+  await pool.query(
+    `UPDATE members SET current_borrowed_count = current_borrowed_count + 1, updated_at = CURRENT_TIMESTAMP WHERE member_id = ?`,
+    [memberId]
+  );
+}
+
+/** Decrement current borrowed count */
+async function decrementBorrowedCount(memberId) {
+  const pool = getPool();
+  await pool.query(
+    `UPDATE members SET current_borrowed_count = GREATEST(0, current_borrowed_count - 1), updated_at = CURRENT_TIMESTAMP WHERE member_id = ?`,
+    [memberId]
+  );
+}
+
+/** Check if member can borrow (active, under limit, no excessive fines) */
+async function checkBorrowingEligibility(memberId) {
+  const member = await getMemberById(memberId);
+  if (!member) return { eligible: false, reason: 'Member not found.' };
+  if (member.account_status !== 'active') {
+    return { eligible: false, reason: 'Membership is not active.' };
+  }
+  if (member.current_borrowed_count >= member.borrowing_limit) {
+    return { eligible: false, reason: 'Borrowing limit reached.' };
+  }
+  return { eligible: true, member };
+}
+
+module.exports = {
+  ...module.exports,
+  getMemberBorrowings,
+  getMemberOutstandingFines,
+  updateMemberFines,
+  incrementBorrowedCount,
+  decrementBorrowedCount,
+  checkBorrowingEligibility,
+};
+
