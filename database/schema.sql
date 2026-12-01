@@ -554,6 +554,39 @@ CREATE TABLE IF NOT EXISTS `password_reset_tokens` (
   CONSTRAINT `fk_prt_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- returns
+CREATE TABLE IF NOT EXISTS `returns` (
+  `return_id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `return_code` VARCHAR(30) NOT NULL,
+  `borrowing_id` INT UNSIGNED NOT NULL,
+  `librarian_id` INT UNSIGNED NULL,
+  `return_date` DATETIME NOT NULL,
+  `notes` TEXT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`return_id`),
+  UNIQUE KEY `uk_returns_return_code` (`return_code`),
+  KEY `idx_returns_borrowing` (`borrowing_id`),
+  KEY `idx_returns_librarian` (`librarian_id`),
+  CONSTRAINT `fk_returns_borrowing` FOREIGN KEY (`borrowing_id`) REFERENCES `borrowings` (`borrowing_id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_returns_librarian` FOREIGN KEY (`librarian_id`) REFERENCES `librarians` (`librarian_id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- return_items
+CREATE TABLE IF NOT EXISTS `return_items` (
+  `return_item_id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `return_id` INT UNSIGNED NOT NULL,
+  `copy_id` INT UNSIGNED NOT NULL,
+  `condition_on_return` ENUM('new','good','fair','poor','damaged') NULL,
+  `fine_amount` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`return_item_id`),
+  KEY `idx_ri_return` (`return_id`),
+  KEY `idx_ri_copy` (`copy_id`),
+  CONSTRAINT `fk_ri_return` FOREIGN KEY (`return_id`) REFERENCES `returns` (`return_id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_ri_copy` FOREIGN KEY (`copy_id`) REFERENCES `book_copies` (`copy_id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET SQL_MODE=@OLD_SQL_MODE;
 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS;
 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS;
